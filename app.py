@@ -3,6 +3,7 @@
 启动：python app.py
 访问：http://localhost:8080
 """
+import math
 import os, re, json, base64, sqlite3, uuid
 import matplotlib
 matplotlib.use('Agg')
@@ -49,6 +50,23 @@ def safe_chart_title(title: str) -> str:
         return text
     # Linux 云环境可能没有中文字体，避免图表标题乱码
     return text if text.isascii() else "Financial Chart"
+
+def sanitize_json_value(value):
+    if value is None:
+        return None
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, (list, tuple)):
+        return [sanitize_json_value(v) for v in value]
+    if isinstance(value, dict):
+        return {k: sanitize_json_value(v) for k, v in value.items()}
+    return value
+
+def dataframe_records_for_json(df):
+    if df is None or df.empty:
+        return None
+    safe_df = df.astype(object).where(pd.notna(df), None)
+    return sanitize_json_value(safe_df.to_dict('records'))
 
 # ── DB Schema ─────────────────────────────────────────
 DB_SCHEMA = """
@@ -313,7 +331,7 @@ def process_chat(question, history):
                     {"role": "assistant", "content": f"SQL: {sql}\n结论: {answer}"}])
 
     return {"answer": answer, "sql": sql, "chart_b64": chart_b64,
-            "table": df.to_dict('records') if df is not None and not df.empty else None,
+            "table": dataframe_records_for_json(df),
             "columns": list(df.columns) if df is not None and not df.empty else None}
 
 # ── 路由 ──────────────────────────────────────────────
