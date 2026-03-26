@@ -1,0 +1,5 @@
+Flask>=3.0,<4
+gunicorn>=23,<24
+matplotlib>=3.8,<4
+openai>=1.30,<2
+pandas>=2.2,<3
